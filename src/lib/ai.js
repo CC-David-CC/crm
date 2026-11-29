@@ -22,6 +22,7 @@ import { formatDate, formatMoney } from './util.js';
 
 /** Is the platform capability there at all? */
 export function aiAvailable() {
+  if(import.meta.env?.PROD)return false;
   return typeof puter !== 'undefined' && typeof puter?.ai?.chat === 'function';
 }
 

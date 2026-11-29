@@ -1,3 +1,4 @@
+import {recordStore,workspaceUser} from './workspace.js';
 /**
  * Data layer on top of Puter.
  *
@@ -451,8 +452,8 @@ class Store extends EventTarget {
   #outbox = createOutbox({
     storage: idbStorage(),
     kv: {
-      get: (key) => puter.kv.get(key),
-      set: (key, payload) => puter.kv.set(key, payload),
+      get: (key) => recordStore().get(key),
+      set: (key, payload) => recordStore().set(key, payload),
     },
   });
 
@@ -563,7 +564,7 @@ class Store extends EventTarget {
     // the platform who this is, and "Puter user" in the sidebar of your own
     // CRM reads like a different account.
     try {
-      this.user = await puter.auth.getUser();
+      this.user = await workspaceUser();
       await this.#outbox.mirror(KV_USER, JSON.stringify(this.user)).catch(() => {});
     } catch {
       this.user = parseStored(await this.#outbox.localValue(KV_USER).catch(() => null));
@@ -699,7 +700,7 @@ class Store extends EventTarget {
    * collection in memory with the empty value of a key never written.
    */
   async #readRemote(key) {
-    const raw = await puter.kv.get(key);
+    const raw = await recordStore().get(key);
     await this.#outbox.mirror(key, raw).catch(() => {});
     return parseStored(raw);
   }
@@ -743,7 +744,7 @@ class Store extends EventTarget {
     const next = prev.catch(() => {}).then(async () => {
       await this.#outbox.stage(key, payload).catch(() => {});
       try {
-        await puter.kv.set(key, payload);
+        await recordStore().set(key, payload);
       } catch {
         await this.#outbox.queue(key, payload).catch(() => {});
         this.#markOffline(true);

@@ -335,7 +335,7 @@ export function taskRow(task, { context = {}, onEdit = null } = {}) {
       el('span.sr-only', {}, `Repeats: ${repeatLabel(task.repeat)}`)
     ),
     !task.done && duePill(task.due, task.dueTime),
-    emailContact?.email && template && el('button.icon-btn.row-edit', {
+    !import.meta.env.PROD && emailContact?.email && template && el('button.icon-btn.row-edit', {
       html: icon('mail', 15, 2),
       'aria-label': `Write “${template.name}” to ${emailContact.name}`,
       title: `Write “${template.name}”`,

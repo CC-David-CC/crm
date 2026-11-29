@@ -1,0 +1,8 @@
+{
+  "id": "crm",
+  "name": "CRM",
+  "entry": "index.mjs",
+  "extension": ".crmpipeline",
+  "schema": "crm/1",
+  "scopedStorage": true
+}

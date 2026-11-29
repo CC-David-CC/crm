@@ -453,7 +453,7 @@ function leadDetail(id) {
           )
         ),
         el('div.detail-actions', {},
-          contact.email && el('button.btn.btn-ghost.btn-sm', {
+          !import.meta.env.PROD && contact.email && el('button.btn.btn-ghost.btn-sm', {
             html: icon('mail', 15, 2),
             onclick: () => openEmailFlow({
               contact,

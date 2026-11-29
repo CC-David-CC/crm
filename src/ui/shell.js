@@ -60,7 +60,7 @@ export function mountShell(appRoot) {
   /* Sample-data banner: always visible while exploring, one-tap wipe. */
   function renderSampleBanner() {
     clear(sampleBanner);
-    if (!store.settings.sampleData) return;
+    if (import.meta.env.PROD || !store.settings.sampleData) return;
     sampleBanner.append(el('div.sample-banner', {},
       el('span.sample-banner-ic', { html: icon('sparkle', 14, 2.2) }),
       el('span.grow', {}, 'Sample data: explore freely, nothing here is yours'),
@@ -180,7 +180,7 @@ export function mountShell(appRoot) {
       el('span.avatar', {}, username.charAt(0).toUpperCase()),
       el('span.name', { title: username }, username),
       // Inside Puter's desktop the platform owns the session - no sign-out.
-      puter.env !== 'app' && el('button.icon-btn', {
+      !import.meta.env.PROD && puter.env !== 'app' && el('button.icon-btn', {
         html: icon('logout', 18, 2),
         'aria-label': 'Sign out',
         title: 'Sign out',

@@ -175,7 +175,7 @@ function openCompose({ template, contact, deal }) {
  * asking a question that has been answered.
  */
 export function openEmailFlow({ contact, deal = null, template = undefined }) {
-  if (!contact?.email) return null;
+  if (import.meta.env?.PROD || !contact?.email) return null;
   if (template !== undefined) return openCompose({ template, contact, deal });
 
   const templates = [...store.templates].sort((a, b) => a.name.localeCompare(b.name));

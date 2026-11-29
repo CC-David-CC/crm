@@ -875,7 +875,7 @@ function dealDetail(id) {
           )
         ),
         el('div.detail-actions', {},
-          store.contactById(deal.contactId)?.email && el('button.btn.btn-ghost.btn-sm', {
+          !import.meta.env.PROD && store.contactById(deal.contactId)?.email && el('button.btn.btn-ghost.btn-sm', {
             html: icon('mail', 15, 2),
             onclick: () => openEmailFlow({ contact: store.contactById(deal.contactId), deal }),
           }, ' Email…'),

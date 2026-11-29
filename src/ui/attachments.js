@@ -125,6 +125,6 @@ export function attachmentsSection(owner) {
     files.length
       ? el('div.attachment-list', {}, files.map(attachmentRow))
       : el('p.card-empty', {},
-          `Proposals, order forms, and pricing sheets, kept with the record in your own Puter cloud. Up to ${formatBytes(MAX_FILE_BYTES)} each.`)
+          `Proposals, order forms, and pricing sheets, kept with the record in this project. Up to ${formatBytes(MAX_FILE_BYTES)} each.`)
   );
 }

@@ -1,3 +1,4 @@
+import {documentStore} from './workspace.js';
 /**
  * Thin wrapper around puter.fs, the way store.js wraps puter.kv.
  *
@@ -58,14 +59,14 @@ export function formatBytes(bytes) {
  */
 export async function uploadFile(file) {
   const path = `${DIR}/${uid()}-${safeFileName(file.name)}`;
-  await puter.fs.write(path, file, { createMissingParents: true });
+  await documentStore().write(path, file, { createMissingParents: true });
   return path;
 }
 
 /** The file's bytes back, as a Blob. Only ever from the app's own directory. */
 export function readFile(path) {
   if (!isAppFilePath(path)) return Promise.reject(new Error('Not an attachment path'));
-  return puter.fs.read(path);
+  return documentStore().read(path);
 }
 
 /**
@@ -73,9 +74,9 @@ export function readFile(path) {
  * A file already gone must never block the boot or the purge that found it.
  */
 export async function deleteStoredFile(path) {
-  if (!isAppFilePath(path) || typeof puter === 'undefined' || !puter.fs?.delete) return;
+  if (!isAppFilePath(path) || !documentStore()?.delete) return;
   try {
-    await puter.fs.delete(path);
+    await documentStore().delete(path);
   } catch {
     // Already gone, or offline - either way nothing actionable.
   }

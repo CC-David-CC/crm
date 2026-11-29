@@ -1,6 +1,9 @@
 /** Tiny element builder: el('button.btn.btn-primary', { onclick }, children...) */
 export function el(spec, attrs = {}, ...children) {
-  const [tag, ...classes] = spec.split('.');
+  let [tag, ...classes] = spec.split('.');
+  if(import.meta.env?.PROD && tag==='a' && /^(https?:|mailto:|tel:|sms:)/i.test(attrs.href||'')){
+    const {href,target,...rest}=attrs;attrs=rest;tag='span';
+  }
   const node = document.createElement(tag || 'div');
   if (classes.length) node.className = classes.join(' ');
 

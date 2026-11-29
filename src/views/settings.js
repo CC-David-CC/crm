@@ -1182,7 +1182,7 @@ export function settingsView() {
       toast('Backup failed. Check your connection', { icon: 'wifiOff' });
     }
     btn.disabled = false;
-    renderCloudBackups();
+    if(!import.meta.env.PROD)renderCloudBackups();
   }
 
   async function renderCloudBackups() {
@@ -1239,7 +1239,7 @@ export function settingsView() {
       )))
     );
   }
-  renderCloudBackups();
+  if(!import.meta.env.PROD)renderCloudBackups();
 
   /* ----- recently deleted ----- */
   const TRASH_KINDS = {
@@ -1367,7 +1367,7 @@ export function settingsView() {
       )
     ),
     // Inside Puter's desktop the platform owns the session - no sign-out.
-    puter.env !== 'app' && dataRow('logout', 'Sign out', 'Your data stays in your Puter account', confirmSignOut)
+    !import.meta.env.PROD && puter.env !== 'app' && dataRow('logout', 'Sign out', 'Your data stays in your Puter account', confirmSignOut)
   );
 
   renderBackup();
@@ -1416,7 +1416,7 @@ export function settingsView() {
         fieldRows
       )
     ),
-    section('Reminders', null,
+    !import.meta.env.PROD && section('Reminders', null,
       el('div.settings-body', {},
         notifyRow,
         nudgeRow,
@@ -1428,7 +1428,7 @@ export function settingsView() {
           downloadOpenICS)
       )
     ),
-    section('AI assist', null,
+    !import.meta.env.PROD && section('AI assist', null,
       el('div.settings-body', {}, aiRow)
     ),
     section('What needs attention', null,
@@ -1482,7 +1482,7 @@ export function settingsView() {
       ),
       tagsList
     ),
-    section('Your data', null,
+    !import.meta.env.PROD && section('Your data', null,
       el('div.settings-list', {},
         dataRow('merge', 'Review possible duplicates', 'Contacts and companies that look like the same record twice', openDuplicatesReview),
         dataRow('fileUp', 'Import from CSV', 'Bring leads, companies, or deals in from a spreadsheet', openCSVImport),
@@ -1500,7 +1500,7 @@ export function settingsView() {
       ),
       syncRow
     ),
-    section('Cloud backups',
+    !import.meta.env.PROD && section('Cloud backups',
       (() => {
         const btn = el('button.btn.btn-ghost.btn-sm', {
           html: icon('upload', 14, 2),
