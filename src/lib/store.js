@@ -1858,6 +1858,7 @@ class Store extends EventTarget {
       const evicted = this.trash.slice(TRASH_MAX);
       this.trash.length = TRASH_MAX;
       this.#reclaimFiles(attachmentRecordsOf(evicted));
+      this.#purgeOrphanAttachments();
     }
     return entry;
   }
@@ -1907,6 +1908,20 @@ class Store extends EventTarget {
     if (index < 0) return null;
     const entry = this.trash[index];
     const { record, refs = {} } = entry;
+    // A linked record can be removed while this one is in the trash.
+    // Restore only live links so an archived deal cannot reopen with a
+    // reference that fails validation on the next save.
+    const live = { companyId: this.companies, contactId: this.contacts, dealId: this.deals };
+    if (['contact', 'deal', 'activity', 'task'].includes(entry.kind)) {
+      for (const [key, rows] of Object.entries(live)) {
+        if (record[key] && !rows.some(({ id }) => id === record[key])) record[key] = null;
+      }
+    }
+    if (entry.kind === 'deal') {
+      record.contacts = normalizeDealContacts(record.contacts, record.contactId)
+        .filter(({ contactId }) => this.contacts.some(({ id }) => id === contactId));
+      record.contactId = record.contacts[0]?.contactId ?? null;
+    }
     const writes = new Set([KV.trash]);
     const add = (list, key) => {
       if (!list.some((r) => r.id === record.id)) list.push(record);
@@ -1967,6 +1982,7 @@ class Store extends EventTarget {
     // snapshot still points at.
     const dropped = attachmentRecordsOf(this.trash);
     this.trash = [];
+    this.#purgeOrphanAttachments();
     this.#reclaimFiles(dropped);
     this.#emit();
     await this.#save(KV.trash, this.trash);

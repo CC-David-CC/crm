@@ -8,6 +8,7 @@ import { Store, TRASH_TTL } from '../src/lib/store.js';
 import { createOutbox, memoryStorage } from '../src/lib/outbox.js';
 import { probabilityOf } from '../src/lib/forecast.js';
 import { todayISO, addDays } from '../src/lib/util.js';
+import { validateCrmProject } from '../src/lib/project.js';
 
 let kvData;
 let workspace;
@@ -44,6 +45,41 @@ async function freshStore() {
 }
 
 beforeEach(installWorkspaceMock);
+
+describe('editable CRM project links', () => {
+  it('keeps a pending follow-up and its attachment through a deal archive and restore', async () => {
+    const store = await freshStore();
+    const company = await store.addCompany({ name: 'Company fixture' });
+    const contact = await store.addContact({ name: 'Contact fixture', companyId: company.id });
+    const deal = await store.addDeal({ name: 'Deal fixture', contactId: contact.id, companyId: company.id });
+    const task = await store.addTask({ title: 'Follow-up fixture', dealId: deal.id, contactId: contact.id });
+    const attachment = await store.addAttachment({ name: 'Fixture', path: 'attachments/fixture.txt', dealId: deal.id });
+    const trashed = await store.deleteDeal(deal.id);
+    expect(() => validateCrmProject({ backup: store.exportAll(), trash: store.trash })).not.toThrow();
+    const reopened = await freshStore();
+    await reopened.restoreTrash(trashed.id);
+    expect(reopened.tasks.find(({ id }) => id === task.id)).toMatchObject({ done: false, dealId: deal.id });
+    expect(reopened.attachments.find(({ id }) => id === attachment.id).dealId).toBe(deal.id);
+    const exported = { backup: reopened.exportAll(), trash: reopened.trash };
+    expect(() => validateCrmProject(exported)).not.toThrow();
+    const damaged = structuredClone(exported);
+    damaged.backup.tasks[0].dealId = 'missing';
+    expect(() => validateCrmProject(damaged)).toThrow(/follow-up deal/);
+  });
+
+  it('does not restore a dangling contact or company link', async () => {
+    const store = await freshStore();
+    const company = await store.addCompany({ name: 'Company fixture' });
+    const contact = await store.addContact({ name: 'Contact fixture', companyId: company.id });
+    const deal = await store.addDeal({ name: 'Deal fixture', contactId: contact.id, companyId: company.id });
+    const trashed = await store.deleteDeal(deal.id);
+    await store.deleteCompany(company.id);
+    await store.deleteContact(contact.id);
+    await store.restoreTrash(trashed.id);
+    expect(store.dealById(deal.id)).toMatchObject({ companyId: null, contactId: null, contacts: [] });
+    expect(() => validateCrmProject({ backup: store.exportAll(), trash: store.trash })).not.toThrow();
+  });
+});
 
 describe('init', () => {
   it('seeds defaults on an empty account', async () => {
