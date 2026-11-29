@@ -192,7 +192,7 @@ export function mountShell(appRoot, tools = null) {
       content: el('div.settings-list', {},
         el('button.settings-row', {
           type: 'button',
-          onclick: () => { modal.close(); setTimeout(openPalette, 120); },
+          onclick: () => { modal.close(); setTimeout(() => { if (store === mountedStore) openPalette(); }, 120); },
         },
           el('span.row-ic', { html: icon('search', 20, 1.8) }),
           el('div.grow', {},
@@ -309,14 +309,10 @@ export function mountShell(appRoot, tools = null) {
   });
 
   clear(appRoot);
-  appRoot.append(
-    el('div.shell', {}, sidebar, main),
-    // The same status, where a phone can see it: the sidebar's copy is
-    // behind the 900px breakpoint, and this one only shows below it.
-    !store.files && el('div.offline-floating', {}, offlineIndicator()),
-    tabbar,
-    fab
-  );
+  appRoot.append(el('div.shell', {}, sidebar, main));
+  // The mobile copy is visible when the sidebar is out of view.
+  if (!store.files) appRoot.append(el('div.offline-floating', {}, offlineIndicator()));
+  appRoot.append(tabbar, fab);
 
   function navigateRoute() {
     // A dialog belongs to the page it was opened from, and this is the page
