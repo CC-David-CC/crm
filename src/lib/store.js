@@ -31,7 +31,7 @@ import {recordStore,workspaceUser} from './workspace.js';
  *                         spawnedId }]
  *   crm:templates:v1   [{ id, name, subject, body, createdAt }]
  *   crm:attachments:v1 [{ id, name, path, size, type, contactId, companyId,
- *                         dealId, uploadedAt }]  (bytes live in puter.fs)
+ *                         dealId, uploadedAt }]  (bytes live in the project file store)
  *   crm:trash:v1       [{ id, kind, at, name, record, refs }]  (30-day undo)
  *   crm:backup:v1      { at, reason, data }  (pre-import safety snapshot)
  *
@@ -172,7 +172,7 @@ const DEFAULT_SETTINGS = {
   autoBackupDays: 7,
   // AI assist (paste to create, draft an email, catch me up) on Puter's
   // built-in models. See lib/ai.js: false turns every control off, and so
-  // does a platform without puter.ai.
+  // does a platform without an external model.
   aiAssist: true,
 };
 
@@ -434,7 +434,7 @@ class Store extends EventTarget {
   tasks = [];
   /** Reusable email templates, edited in Settings. */
   templates = [];
-  /** Attachment metadata; the bytes live in puter.fs under attachments/. */
+  /** Attachment metadata; the bytes live in the project file store under attachments/. */
   attachments = [];
   /** Recently deleted records, newest first. See TRASH_TTL. */
   trash = [];

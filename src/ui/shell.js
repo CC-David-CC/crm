@@ -16,7 +16,7 @@ import { companiesView } from '../views/companies.js';
 import { followupsView } from '../views/followups.js';
 import { forecastView } from '../views/forecast.js';
 import { activityView } from '../views/activity.js';
-import { settingsView, confirmSignOut } from '../views/settings.js';
+import { settingsView } from '../views/settings.js';
 
 /* The mobile tab bar holds four destinations plus More; routes marked
    tab: false live in the More sheet there. The desktop sidebar shows
@@ -152,7 +152,7 @@ export function mountShell(appRoot) {
   }
 
   /* Sidebar (desktop) */
-  const username = store.user?.username || 'Puter user';
+  const username = store.user?.username || 'Guest';
   const sidebarNav = el('div', { style: { display: 'contents' } });
   const sidebar = el('nav.sidebar', { 'aria-label': 'Main navigation' },
     el('div.brand', {},
@@ -179,13 +179,6 @@ export function mountShell(appRoot) {
     el('div.sidebar-user', {},
       el('span.avatar', {}, username.charAt(0).toUpperCase()),
       el('span.name', { title: username }, username),
-      // Inside Puter's desktop the platform owns the session - no sign-out.
-      !import.meta.env.PROD && puter.env !== 'app' && el('button.icon-btn', {
-        html: icon('logout', 18, 2),
-        'aria-label': 'Sign out',
-        title: 'Sign out',
-        onclick: confirmSignOut,
-      })
     )
   );
 

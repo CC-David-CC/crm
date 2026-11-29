@@ -8,7 +8,6 @@ import {
 } from '../lib/forecast.js';
 import { DEFAULT_COLD_DAYS } from '../lib/attention.js';
 import { normalizeTouchTargets, touchTarget } from '../lib/activity.js';
-import { aiAvailable } from '../lib/ai.js';
 import { openOfflineSheet, kvLabel } from '../ui/offline.js';
 import { ACTIVITY_TYPES } from '../lib/store.js';
 import {
@@ -24,28 +23,11 @@ import { openTemplateForm } from '../ui/email.js';
 import { openPlaybookForm } from '../ui/playbooks.js';
 import { MAX_PLAYBOOKS, playbookSummary } from '../lib/playbooks.js';
 import { deletedToast } from '../ui/bits.js';
-import { listBackups, readBackup, writeBackup } from '../lib/backups.js';
 import { formatBytes } from '../lib/files.js';
 import { applyTheme } from '../ui/theme.js';
 import { pageHead, section, stageBadge, stageRampStyle } from '../ui/bits.js';
 import { sampleDataset } from '../lib/sample.js';
 import { todayISO, clamp, formatMoney, timeAgo, formatDate } from '../lib/util.js';
-
-export async function confirmSignOut() {
-  const ok = await confirmDialog({
-    title: 'Sign out?',
-    message: 'Your data stays safe in your Puter account and will be here when you sign back in.',
-    confirmLabel: 'Sign out',
-    danger: false,
-  });
-  if (!ok) return;
-  // Let the SDK finish clearing the session before the reload re-runs the
-  // auth check, or a raced reload can boot back into a half-signed-out state.
-  try {
-    await puter.auth.signOut();
-  } catch {}
-  location.reload();
-}
 
 const THEMES = [
   { value: 'light', label: 'Light', icon: 'sun' },
@@ -635,50 +617,6 @@ export function settingsView() {
   }
   renderNudges();
 
-  /* ----- AI assist -----
-     Opt-out, and only where the platform offers it. The copy says plainly
-     what leaves the user's cloud, because "your data stays in your Puter
-     cloud" is the promise this feature has to keep honest. */
-  const aiRow = el('div.switch-slot');
-  function renderAI() {
-    const hadFocus = aiRow.contains(document.activeElement);
-    clear(aiRow);
-    const available = aiAvailable();
-    const on = available && store.settings.aiAssist !== false;
-    const toggle = el('button.switch', {
-      type: 'button',
-      role: 'switch',
-      id: 'ai-switch',
-      'aria-checked': String(on),
-      className: `switch${on ? ' on' : ''}`,
-      disabled: !available,
-      onclick: async () => {
-        try {
-          await store.updateSettings({ aiAssist: !on });
-        } catch {
-          toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
-        }
-        renderAI();
-      },
-    }, el('span.switch-knob', { 'aria-hidden': 'true' }));
-
-    aiRow.append(el('div.switch-row', {},
-      el('div.grow.min0', {},
-        el('label.title', { for: 'ai-switch' }, 'AI assist'),
-        el('div.sub', {}, available
-          ? 'Adds three buttons: read pasted text into a new lead or company, draft an email, and catch up on a long history. Each one is a button you press, the result lands in a field you can edit, and nothing is saved on its own.'
-          : 'This Puter session doesn’t offer AI, so the assist buttons stay hidden.')
-      ),
-      toggle
-    ));
-    if (available) {
-      aiRow.append(el('p.settings-note.mt-sm', {},
-        'When you press one, the record you pressed it on - and nothing else - is sent to Puter’s AI for that one request. Turn this off and the app never contacts a model.'));
-    }
-    if (hadFocus && !toggle.disabled) toggle.focus();
-  }
-  renderAI();
-
   /* ----- attention thresholds ----- */
 
   /** A days field that saves itself; 0 means "never flag". */
@@ -816,7 +754,6 @@ export function settingsView() {
     renderFieldRows();
     renderNotify();
     renderNudges();
-    renderAI();
     currencySelect.value = store.settings.currency;
     syncCurrencyLabels();
     for (const sync of settingsFields) sync();
@@ -1071,7 +1008,7 @@ export function settingsView() {
   async function eraseAll() {
     const ok = await confirmDialog({
       title: 'Erase all data?',
-      message: 'Every lead, company, deal, follow-up, and activity is removed from your Puter account. A one-slot snapshot is kept so you can undo it from here - nothing else is.',
+      message: 'Every lead, company, deal, follow-up, and activity is removed from this WebOS project. A one-slot snapshot is kept so you can undo it from here - nothing else is.',
       confirmLabel: 'Erase everything',
     });
     if (!ok) return;
@@ -1115,7 +1052,7 @@ export function settingsView() {
       syncRow.append(el('p.card-empty', {},
         store.offline.offline
           ? 'Working offline. Everything you have changed is already in your cloud; anything you change now is kept here and sent when it answers.'
-          : 'Everything is in your Puter cloud. Changes made offline wait here until it answers.'));
+          : 'Save your work in WebOS My files.'));
       return;
     }
     syncRow.append(el('div.settings-list', {},
@@ -1140,106 +1077,6 @@ export function settingsView() {
   renderSync();
   const onOffline = () => { renderSync(); };
   store.addEventListener('offline', onOffline);
-
-  /* ----- automatic cloud backups ----- */
-  const cloudBackups = el('div');
-
-  async function restoreCloudBackup(b) {
-    let data;
-    try {
-      data = await readBackup(b.path);
-    } catch {
-      toast('Couldn’t read that backup. Check your connection', { icon: 'wifiOff' });
-      return;
-    }
-    const ok = await confirmDialog({
-      title: 'Restore this backup?',
-      message: `Everything is replaced with the backup from ${formatDate(todayISO(new Date(b.at)), { year: 'always' })}. A snapshot of what you have now is kept first, so the restore itself is reversible.`,
-      confirmLabel: 'Restore backup',
-    });
-    if (!ok) return;
-    const hadData = store.hasData();
-    try {
-      await store.importAll(data, { reason: 'cloud-backup' });
-      syncSettingsUI();
-      toast('Backup restored', {
-        icon: 'undo',
-        action: hadData && { label: 'Undo', onClick: undoBulk },
-      });
-    } catch (err) {
-      console.error(err);
-      toast(err.message === 'Not a CRM export file'
-        ? 'That file isn’t a CRM backup' : 'Restore failed. Check your connection', { icon: 'alert' });
-    }
-  }
-
-  async function backupNow(btn) {
-    btn.disabled = true;
-    try {
-      await writeBackup(store);
-      toast('Backed up to your Puter cloud', { icon: 'check' });
-    } catch {
-      toast('Backup failed. Check your connection', { icon: 'wifiOff' });
-    }
-    btn.disabled = false;
-    if(!import.meta.env.PROD)renderCloudBackups();
-  }
-
-  async function renderCloudBackups() {
-    // Reading the folder is a round trip to the user's cloud. This section
-    // had an error state and an empty state but nothing for the wait, so on
-    // a slow connection it stood blank and read as "no backups" - the one
-    // wrong answer to give about the copies that exist to be relied on.
-    clear(cloudBackups);
-    cloudBackups.append(el('p.card-empty', {}, 'Checking your backups folder…'));
-    let backups;
-    try {
-      backups = await listBackups();
-    } catch {
-      backups = null;
-    }
-    clear(cloudBackups);
-    if (backups === null) {
-      cloudBackups.append(el('p.card-empty', {},
-        'Couldn’t reach your backups folder. Check your connection.'));
-      return;
-    }
-    if (!backups.length) {
-      cloudBackups.append(el('p.card-empty', {},
-        'No backups yet. One is written automatically when you open the app, or make one now.'));
-      return;
-    }
-    cloudBackups.append(
-      el('div.settings-body', {},
-        el('p.settings-note', {}, `Last automatic backup: ${timeAgo(backups[0].at)}.`)
-      ),
-      el('div.settings-list', {}, backups.map((b) => el('div.settings-row.static', {},
-        el('span.row-ic', { html: icon('fileDown', 20, 1.8) }),
-        el('div.grow.min0', {},
-          el('div.title', {}, formatDate(todayISO(new Date(b.at)), { year: 'always' })),
-          el('div.sub', {}, `${timeAgo(b.at)}${b.size ? ` · ${formatBytes(b.size)}` : ''}`)
-        ),
-        el('button.icon-btn', {
-          html: icon('download', 16, 2),
-          'aria-label': `Download backup from ${timeAgo(b.at)}`,
-          onclick: async () => {
-            try {
-              const data = await readBackup(b.path);
-              downloadFile(b.name, JSON.stringify(data, null, 2), 'application/json');
-              toast('Backup downloaded', { icon: 'fileDown' });
-            } catch {
-              toast('Couldn’t read that backup. Check your connection', { icon: 'wifiOff' });
-            }
-          },
-        }),
-        el('button.btn.btn-ghost.btn-sm', {
-          html: icon('undo', 14, 2),
-          onclick: () => restoreCloudBackup(b),
-        }, ' Restore')
-      )))
-    );
-  }
-  if(!import.meta.env.PROD)renderCloudBackups();
 
   /* ----- recently deleted ----- */
   const TRASH_KINDS = {
@@ -1357,17 +1194,15 @@ export function settingsView() {
     );
 
   /* ----- account ----- */
-  const username = store.user?.username || 'Puter user';
+  const username = store.user?.username || 'Guest';
   const accountRows = el('div.settings-list', {},
     el('div.settings-row.static', {},
       el('span.avatar', {}, username.charAt(0).toUpperCase()),
       el('div.grow', {},
         el('div.title', {}, username),
-        el('div.sub', {}, 'Signed in with Puter')
+        el('div.sub', {}, 'Current WebOS workspace')
       )
     ),
-    // Inside Puter's desktop the platform owns the session - no sign-out.
-    !import.meta.env.PROD && puter.env !== 'app' && dataRow('logout', 'Sign out', 'Your data stays in your Puter account', confirmSignOut)
   );
 
   renderBackup();
@@ -1427,9 +1262,6 @@ export function settingsView() {
           'Every open follow-up and open deal close date, for any calendar app',
           downloadOpenICS)
       )
-    ),
-    !import.meta.env.PROD && section('AI assist', null,
-      el('div.settings-body', {}, aiRow)
     ),
     section('What needs attention', null,
       el('div.settings-body', {},
@@ -1496,24 +1328,9 @@ export function settingsView() {
     ),
     section('Waiting to sync', null,
       el('div.settings-body', {},
-        el('p.settings-note', {}, 'Changes are saved on this device first, so nothing is lost when the connection is - then they go to your Puter cloud. Anything still on its way shows here.')
+        el('p.settings-note', {}, 'Save changes to the open WebOS project.')
       ),
       syncRow
-    ),
-    !import.meta.env.PROD && section('Cloud backups',
-      (() => {
-        const btn = el('button.btn.btn-ghost.btn-sm', {
-          html: icon('upload', 14, 2),
-        }, ' Back up now');
-        btn.addEventListener('click', () => backupNow(btn));
-        return btn;
-      })(),
-      el('div.settings-body', {},
-        el('p.settings-note', {}, 'A rolling copy of everything, kept in a backups folder in your own Puter cloud: insurance against a bad bulk edit or a corrupt write that the 30-day trash can’t cover. The oldest copies prune themselves.'),
-        daysField('backup-days', 'Back up automatically every', 'autoBackupDays', 7,
-          'Checked when you open the app. 0 turns automatic backups off.')
-      ),
-      cloudBackups
     ),
     section('Recently deleted', null, trashSection),
     section('Account', null, accountRows)

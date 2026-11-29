@@ -36,9 +36,7 @@ import {
 import { exportRecords } from '../lib/csv.js';
 import { exportContext } from '../ui/csv.js';
 import { downloadFile } from '../ui/download.js';
-import { openEmailFlow } from '../ui/email.js';
 import { playbookButton, maybeOfferPlaybook } from '../ui/playbooks.js';
-import { catchUpButton } from '../ui/ai.js';
 import { attachmentsSection } from '../ui/attachments.js';
 
 export function pipelineView({ params }) {
@@ -875,10 +873,6 @@ function dealDetail(id) {
           )
         ),
         el('div.detail-actions', {},
-          !import.meta.env.PROD && store.contactById(deal.contactId)?.email && el('button.btn.btn-ghost.btn-sm', {
-            html: icon('mail', 15, 2),
-            onclick: () => openEmailFlow({ contact: store.contactById(deal.contactId), deal }),
-          }, ' Email…'),
           el('button.btn.btn-ghost.btn-sm', {
             html: icon('pencil', 15, 2),
             onclick: () => openDealForm(deal),
@@ -970,7 +964,6 @@ function dealDetail(id) {
 
       section('History',
         el('div.card-actions', {},
-          catchUpButton({ deal }),
           el('button.btn.btn-ghost.btn-sm', {
             html: icon('plus', 14, 2.2),
             onclick: () => openActivityForm(null, { presets: { dealId: id, contactId: deal.contactId } }),

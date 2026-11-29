@@ -335,21 +335,6 @@ export function taskRow(task, { context = {}, onEdit = null } = {}) {
       el('span.sr-only', {}, `Repeats: ${repeatLabel(task.repeat)}`)
     ),
     !task.done && duePill(task.due, task.dueTime),
-    !import.meta.env.PROD && emailContact?.email && template && el('button.icon-btn.row-edit', {
-      html: icon('mail', 15, 2),
-      'aria-label': `Write “${template.name}” to ${emailContact.name}`,
-      title: `Write “${template.name}”`,
-      'aria-haspopup': 'dialog',
-      dataset: { focusKey: `task-email-${task.id}` },
-      onclick: async () => {
-        const { openEmailFlow } = await import('./email.js');
-        openEmailFlow({
-          contact: emailContact,
-          deal: store.dealById(task.dealId),
-          template,
-        });
-      },
-    }),
     snoozable && el('button.icon-btn.row-edit', {
       html: icon('snooze', 15, 2), 'aria-label': `Snooze: ${task.title}`,
       'aria-haspopup': 'dialog',

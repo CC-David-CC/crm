@@ -11,7 +11,6 @@ import { deletedToast, requiredMark } from './bits.js';
 import { maybeNudgeNextStep } from './nudge.js';
 import { tagInput } from './tag-input.js';
 import { customFieldInputs } from './custom-fields.js';
-import { pasteToFillButton, fillSummary } from './ai.js';
 import { downloadTaskICS } from './calendar.js';
 import { openModal, confirmDialog } from './modal.js';
 import { toast } from './toast.js';
@@ -206,16 +205,7 @@ export function openCompanyForm(company = null, { onSaved = null } = {}) {
   // Whatever this business also tracks per account, defined in Settings.
   const custom = customFieldInputs('companies', company);
 
-  /* Paste an About page or a footer and have the fields read out of it -
-     into empty fields only, for review, saving nothing on its own. */
-  const paste = pasteToFillButton({
-    kind: 'companies',
-    fields: { name, industry, website },
-    onFilled: (result) => toast(fillSummary(result), { icon: 'sparkle' }),
-  });
-
   const form = el('form.form', { novalidate: false },
-    paste,
     field('Name', name),
     el('div.form-grid', {},
       field('Industry', industry),
@@ -286,36 +276,7 @@ export function openContactForm(contact = null, { presets = {}, onSaved = null }
   email.addEventListener('input', syncDupeHint);
   syncDupeHint();
 
-  /* Paste a signature, a LinkedIn blurb, or notes from the call, and have
-     the fields read out of it. Company is a picker, so a name that matches
-     one you already have selects it; one that doesn't is reported rather
-     than quietly creating an account. */
-  const paste = pasteToFillButton({
-    kind: 'contacts',
-    fields: {
-      name, title, email, phone,
-      company: {
-        apply: (value) => {
-          if (company.select.value) return false;
-          const wanted = value.trim().toLowerCase();
-          const match = store.companies.find((c) => c.name.trim().toLowerCase() === wanted);
-          if (!match) return false;
-          company.select.value = match.id;
-          return true;
-        },
-      },
-    },
-    onFilled: ({ filled, skipped, draft }) => {
-      const unknown = skipped.find(([key]) => key === 'company');
-      toast(fillSummary({ filled, skipped }), { icon: 'sparkle' });
-      if (unknown && !company.select.value) {
-        toast(`“${draft.company}” isn’t in your companies yet`, { icon: 'company' });
-      }
-    },
-  });
-
   const form = el('form.form', {},
-    paste,
     field('Name', name),
     field('Job title', title),
     el('div.form-grid', {},

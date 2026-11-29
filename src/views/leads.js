@@ -21,12 +21,10 @@ import { viewChips, startingFilters } from '../ui/views.js';
 import { contactDuplicates } from '../lib/dupes.js';
 import { openDuplicatesReview } from '../ui/merge.js';
 import { playbookButton } from '../ui/playbooks.js';
-import { catchUpButton } from '../ui/ai.js';
 import {
   rowSelection, selectBox, selectableRow, bulkBar, pickSheet, openBulkTagSheet,
   confirmBulkDelete, bulkToast,
 } from '../ui/bulk.js';
-import { openEmailFlow } from '../ui/email.js';
 import { buildMailto, buildTel } from '../lib/templates.js';
 import { attachmentsSection } from '../ui/attachments.js';
 import { exportRecords } from '../lib/csv.js';
@@ -453,15 +451,6 @@ function leadDetail(id) {
           )
         ),
         el('div.detail-actions', {},
-          !import.meta.env.PROD && contact.email && el('button.btn.btn-ghost.btn-sm', {
-            html: icon('mail', 15, 2),
-            onclick: () => openEmailFlow({
-              contact,
-              // Give the merge fields a deal to speak about: the newest
-              // open one, the same deal a check-in would be nudging along.
-              deal: deals.find((d) => isOpen(d)) || null,
-            }),
-          }, ' Email…'),
           el('button.btn.btn-ghost.btn-sm', {
             html: icon('pencil', 15, 2),
             onclick: () => openContactForm(contact),
@@ -539,7 +528,6 @@ function leadDetail(id) {
 
       section('History',
         el('div.card-actions', {},
-          catchUpButton({ contact }),
           el('button.btn.btn-ghost.btn-sm', {
             html: icon('plus', 14, 2.2),
             onclick: () => openActivityForm(null, { presets: { contactId: id } }),
