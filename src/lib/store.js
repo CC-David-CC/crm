@@ -60,7 +60,7 @@ import {
   isCustomKind, dropFieldValues, coerceFieldValue, retypeReport,
 } from './fields.js';
 import { normalizePlaybooks, playbookTasks } from './playbooks.js';
-import { createOutbox, idbStorage } from './outbox.js';
+import { createOutbox, idbStorage, memoryStorage } from './outbox.js';
 import { normalizeViews, normalizeViewList, MAX_VIEWS } from './views.js';
 import { DEFAULT_COLD_DAYS } from './attention.js';
 import { CONTACT_STATUSES, ACTIVITY_TYPES } from './statuses.js';
@@ -449,13 +449,25 @@ class Store extends EventTarget {
    * The durable local copy and the queue of writes KV hasn't taken. Swapped
    * for an in-memory one in tests through `useOutbox`.
    */
-  #outbox = createOutbox({
-    storage: idbStorage(),
-    kv: {
-      get: (key) => recordStore().get(key),
-      set: (key, payload) => recordStore().set(key, payload),
-    },
-  });
+  #outbox;
+  #workspace;
+  profile = null;
+
+  constructor(workspace) {
+    super();
+    this.#workspace = workspace;
+    this.#outbox = createOutbox({
+      storage: workspace ? memoryStorage() : idbStorage(),
+      kv: {
+        get: (key) => this.#records().get(key),
+        set: (key, value) => this.#records().set(key, value),
+      },
+    });
+  }
+
+  #records() { return this.#workspace?.records ?? recordStore(); }
+  get files() { return this.#workspace?.files; }
+  async settle() { await Promise.all(this.#writes.values()); }
 
   /**
    * What the UI needs to be honest about where the data is:
@@ -564,7 +576,7 @@ class Store extends EventTarget {
     // the platform who this is, and "Puter user" in the sidebar of your own
     // CRM reads like a different account.
     try {
-      this.user = await workspaceUser();
+      this.user = this.#workspace?.user ?? await workspaceUser();
       await this.#outbox.mirror(KV_USER, JSON.stringify(this.user)).catch(() => {});
     } catch {
       this.user = parseStored(await this.#outbox.localValue(KV_USER).catch(() => null));
@@ -700,7 +712,7 @@ class Store extends EventTarget {
    * collection in memory with the empty value of a key never written.
    */
   async #readRemote(key) {
-    const raw = await recordStore().get(key);
+    const raw = await this.#records().get(key);
     await this.#outbox.mirror(key, raw).catch(() => {});
     return parseStored(raw);
   }
@@ -744,7 +756,7 @@ class Store extends EventTarget {
     const next = prev.catch(() => {}).then(async () => {
       await this.#outbox.stage(key, payload).catch(() => {});
       try {
-        await recordStore().set(key, payload);
+        await this.#records().set(key, payload);
       } catch {
         await this.#outbox.queue(key, payload).catch(() => {});
         this.#markOffline(true);
@@ -898,6 +910,9 @@ class Store extends EventTarget {
   /* ---------- settings ---------- */
 
   async updateSettings(patch) {
+    if (this.profile && patch.currency && patch.currency !== this.profile.currency) {
+      throw Error('Currency is fixed for this pipeline.');
+    }
     this.settings = { ...this.settings, ...patch };
     this.#emit();
     await this.#save(KV.settings, this.settings);
@@ -2044,7 +2059,7 @@ class Store extends EventTarget {
       const path = a?.path;
       if (!path || kept.has(path) || seen.has(path)) continue;
       seen.add(path);
-      deleteStoredFile(path);
+      deleteStoredFile(path, this.files);
     }
   }
 
@@ -2299,6 +2314,9 @@ class Store extends EventTarget {
     if (!data || data.app !== 'crm' || !Number.isInteger(data.version)) {
       throw new Error('Not a CRM export file');
     }
+    if (this.profile && data.settings?.currency !== this.profile.currency) {
+      throw Error('The backup uses a different pipeline currency.');
+    }
     // Snapshot first: everything below is a replace, and the user's only
     // other copy is whatever they remembered to export.
     const droppedBackup = this.backup?.data?.attachments || [];
@@ -2336,5 +2354,6 @@ class Store extends EventTarget {
   }
 }
 
-export const store = new Store();
+export let store = new Store();
+export function useStore(next) { store = next; }
 export { Store };

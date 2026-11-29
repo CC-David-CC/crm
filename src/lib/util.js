@@ -6,16 +6,29 @@ export function uid() {
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');
+const dateClocks = new Map();
+let workspaceZone;
+
+export function useWorkspaceCalendar(zone) { workspaceZone = zone; }
+
+const browserDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 /** Local date as YYYY-MM-DD (never UTC - a follow-up due "today" must mean the user's today). */
-export function todayISO(d = new Date()) {
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export function todayISO(d = new Date(), zone = workspaceZone) {
+  if (!zone) return browserDate(d);
+  if (!dateClocks.has(zone)) {
+    dateClocks.set(zone, new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }));
+  }
+  const { year, month, day } = Object.fromEntries(dateClocks.get(zone).formatToParts(d).map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
 }
 
 /** YYYY-MM month key of an ISO date string or Date. */
 export function monthKey(date = new Date()) {
   if (typeof date === 'string') return date.slice(0, 7);
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+  return todayISO(date).slice(0, 7);
 }
 
 /** Month key shifted by `n` months (n may be negative). */
@@ -28,7 +41,7 @@ export function shiftMonthKey(key, n) {
 /** ISO date shifted by `n` days. */
 export function addDays(iso, n) {
   const [y, m, d] = iso.split('-').map(Number);
-  return todayISO(new Date(y, m - 1, d + n));
+  return browserDate(new Date(y, m - 1, d + n));
 }
 
 /**

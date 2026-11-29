@@ -46,7 +46,8 @@ function shortcutHint() {
   return mac ? '⌘K' : 'Ctrl K';
 }
 
-export function mountShell(appRoot) {
+export function mountShell(appRoot, tools = null) {
+  const mountedStore = store;
   // Before the first message can need announcing - see the note in toast.js.
   mountToastRoot();
   const sampleBanner = el('div');
@@ -54,7 +55,7 @@ export function mountShell(appRoot) {
   // tabindex -1 lets navigation hand focus to the new view's content:
   // the clicked nav link is rebuilt by renderNav, so without this the
   // keyboard user is dumped back at the top of the document every route.
-  const main = el('main.main', { id: 'main', tabindex: -1 }, sampleBanner, viewWrap);
+  const main = el('main.main', { id: 'main', tabindex: -1 }, tools, sampleBanner, viewWrap);
   let currentView = null;
 
   /* Sample-data banner: always visible while exploring, one-tap wipe. */
@@ -131,7 +132,7 @@ export function mountShell(appRoot) {
   function openQuickAdd() {
     const entry = (name, title, sub, open) => el('button.settings-row', {
       type: 'button',
-      onclick: () => { modal.close(); setTimeout(open, 120); },
+      onclick: () => { modal.close(); setTimeout(() => { if (store === mountedStore) open(); }, 120); },
     },
       el('span.row-ic', { html: icon(name, 20, 1.8) }),
       el('div.grow', {},
@@ -171,7 +172,7 @@ export function mountShell(appRoot) {
     sidebarNav,
     el('div.sidebar-spacer'),
     // Where the data actually is, whenever that isn't "in your cloud".
-    offlineIndicator(),
+    !store.files && offlineIndicator(),
     el('button.btn.btn-primary.sidebar-add', {
       html: icon('plus', 17, 2.2),
       onclick: openQuickAdd,
@@ -312,12 +313,12 @@ export function mountShell(appRoot) {
     el('div.shell', {}, sidebar, main),
     // The same status, where a phone can see it: the sidebar's copy is
     // behind the 900px breakpoint, and this one only shows below it.
-    el('div.offline-floating', {}, offlineIndicator()),
+    !store.files && el('div.offline-floating', {}, offlineIndicator()),
     tabbar,
     fab
   );
 
-  window.addEventListener('hashchange', () => {
+  function navigateRoute() {
     // A dialog belongs to the page it was opened from, and this is the page
     // leaving. Two ordinary moves get here with one still up: a link inside
     // the dialog (a lead chip on a follow-up in the calendar's day sheet)
@@ -330,8 +331,9 @@ export function mountShell(appRoot) {
     if (!returning) stampEntry();
     renderRoute({ resumeScroll: returning });
     main.focus({ preventScroll: true });
-  });
-  installPaletteShortcut();
+  }
+  window.addEventListener('hashchange', navigateRoute);
+  const removePalette = installPaletteShortcut();
   renderRoute();
 
   // Badge counts follow the data: refresh (debounced) after any change -
@@ -340,10 +342,20 @@ export function mountShell(appRoot) {
   // destination the keyboard was on, 400ms after an unrelated edit. The
   // rebuild that a real change does need hands focus back by the key above.
   let badgeTimer;
-  store.addEventListener('change', () => {
+  function refreshBadge() {
     clearTimeout(badgeTimer);
     badgeTimer = setTimeout(() => {
       if (badgeSignature() !== badgeState) keepingFocus(renderNav)();
     }, 400);
-  });
+  }
+  mountedStore.addEventListener('change', refreshBadge);
+  return () => {
+    clearTimeout(badgeTimer);
+    window.removeEventListener('hashchange', navigateRoute);
+    removePalette();
+    mountedStore.removeEventListener('change', refreshBadge);
+    mountedStore.removeEventListener('change', renderSampleBanner);
+    currentView?.destroy?.();
+    closeAllModals();
+  };
 }

@@ -402,7 +402,7 @@ const isTyping = (node) => !!node
  * rather than importing this module (and its forms) into every view.
  */
 export function installPaletteShortcut() {
-  window.addEventListener('keydown', (e) => {
+  const onKey = (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
       if (openPaletteModal) {
         e.preventDefault();
@@ -423,8 +423,14 @@ export function installPaletteShortcut() {
       e.preventDefault();
       openPalette();
     }
-  });
-  document.addEventListener('crm:search', () => {
+  };
+  const onSearch = () => {
     if (!openPaletteModal) openPalette();
-  });
+  };
+  window.addEventListener('keydown', onKey);
+  document.addEventListener('crm:search', onSearch);
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    document.removeEventListener('crm:search', onSearch);
+  };
 }

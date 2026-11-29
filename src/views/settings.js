@@ -29,13 +29,13 @@ import { pageHead, section, stageBadge, stageRampStyle } from '../ui/bits.js';
 import { sampleDataset } from '../lib/sample.js';
 import { todayISO, clamp, formatMoney, timeAgo, formatDate } from '../lib/util.js';
 
+import { CURRENCIES } from '../lib/pipelines.js';
+
 const THEMES = [
   { value: 'light', label: 'Light', icon: 'sun' },
   { value: 'system', label: 'System', icon: 'monitor' },
   { value: 'dark', label: 'Dark', icon: 'moon' },
 ];
-
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR', 'JPY', 'BRL', 'CHF', 'SEK'];
 
 export function settingsView() {
   const root = el('div.view');
@@ -70,6 +70,7 @@ export function settingsView() {
 
   const currencySelect = el('select.select', {
     'aria-label': 'Currency',
+    disabled: Boolean(store.profile),
     onchange: async (e) => {
       const saved = store.updateSettings({ currency: e.target.value });
       // The goal field spells the currency out beside the number; it has to

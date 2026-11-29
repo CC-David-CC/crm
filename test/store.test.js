@@ -9,6 +9,7 @@ import { createOutbox, memoryStorage } from '../src/lib/outbox.js';
 import { probabilityOf } from '../src/lib/forecast.js';
 import { todayISO, addDays } from '../src/lib/util.js';
 import { validateCrmProject } from '../src/lib/project.js';
+import { pipelineProfile, pipelineSummary, projectPipelines } from '../src/lib/pipelines.js';
 
 let kvData;
 let workspace;
@@ -47,6 +48,25 @@ async function freshStore() {
 beforeEach(installWorkspaceMock);
 
 describe('editable CRM project links', () => {
+  it('isolates pipeline records, calendars and currency at a shared instant', async () => {
+    const west = await freshStore();
+    const east = await freshStore();
+    west.profile = pipelineProfile({ name: 'West fixture', zone: 'America/Los_Angeles', currency: 'USD' });
+    east.profile = pipelineProfile({ name: 'East fixture', zone: 'Asia/Tokyo', currency: 'JPY' });
+    const clock = new Date('2026-12-01T00:30:00Z');
+    west.deals = [{ value: 1200, stage: 'won', closedAt: +clock }];
+    west.tasks = [{ due: '2026-11-30', done: false }];
+    east.deals = [{ value: 80000, stage: 'proposal' }];
+    east.tasks = [{ due: '2026-11-30', done: false }];
+    expect(pipelineSummary(west, clock)).toMatchObject({ date: '2026-11-30', currency: 'USD', wonValue: 1200, overdue: 0 });
+    expect(pipelineSummary(east, clock)).toMatchObject({ date: '2026-12-01', currency: 'JPY', openValue: 80000, weighted: 40000, overdue: 1 });
+    await expect(east.updateSettings({ currency: 'USD' })).rejects.toThrow(/Currency is fixed/);
+    expect(() => projectPipelines({
+      pipeline: west.profile, backup: west.exportAll(),
+      pipelines: [{ pipeline: east.profile, document: east.exportAll() }],
+    })).toThrow(/currencies differ/);
+  });
+
   it('keeps a pending follow-up and its attachment through a deal archive and restore', async () => {
     const store = await freshStore();
     const company = await store.addCompany({ name: 'Company fixture' });

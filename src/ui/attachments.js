@@ -45,9 +45,10 @@ async function upload(owner, picker, button) {
   const label = [...button.childNodes];
   button.disabled = true;
   button.textContent = ' Uploading…';
+  const workspace = store;
   try {
-    const path = await uploadFile(file);
-    await store.addAttachment({
+    const path = await uploadFile(file, workspace.files);
+    await workspace.addAttachment({
       name: file.name, path, size: file.size, type: file.type, ...owner,
     });
     toast('File attached', { icon: 'paperclip' });

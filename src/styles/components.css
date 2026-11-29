@@ -2692,3 +2692,20 @@ body.modal-open {
     inset: -6px -8px;
   }
 }
+.pipeline-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 14px;
+}
+
+.pipeline-tools > .select {
+  width: auto;
+  max-width: 100%;
+}
+
+.pipeline-form {
+  display: grid;
+  gap: 12px;
+}

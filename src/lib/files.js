@@ -57,9 +57,9 @@ export function formatBytes(bytes) {
  * Write a picked file into the attachments directory. The stored path
  * carries a uid so two "proposal.pdf"s never fight over one name.
  */
-export async function uploadFile(file) {
+export async function uploadFile(file, files = documentStore()) {
   const path = `${DIR}/${uid()}-${safeFileName(file.name)}`;
-  await documentStore().write(path, file, { createMissingParents: true });
+  await files.write(path, file, { createMissingParents: true });
   return path;
 }
 
@@ -73,10 +73,10 @@ export function readFile(path) {
  * Best-effort delete for cleanup paths (trash expiry, orphan purge).
  * A file already gone must never block the boot or the purge that found it.
  */
-export async function deleteStoredFile(path) {
-  if (!isAppFilePath(path) || !documentStore()?.delete) return;
+export async function deleteStoredFile(path, files = documentStore()) {
+  if (!isAppFilePath(path) || !files?.delete) return;
   try {
-    await documentStore().delete(path);
+    await files.delete(path);
   } catch {
     // Already gone, or offline - either way nothing actionable.
   }

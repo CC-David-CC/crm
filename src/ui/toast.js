@@ -32,6 +32,8 @@ export function mountToastRoot() {
   ensureRoot();
 }
 
+export function clearWorkspaceToasts() { root?.replaceChildren(); }
+
 /**
  * The bulk actions bar occupies the same corner of the screen. Most bulk
  * actions clear the selection on the way out, but Export keeps it - so at
