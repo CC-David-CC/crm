@@ -4,5 +4,7 @@
   "entry": "index.mjs",
   "extension": ".crmpipeline",
   "schema": "crm/1",
-  "scopedStorage": true
+  "scopedStorage": true,
+  "teamProjects": true,
+  "teamProjectHint": "Sharing includes all pipelines, contact details, opportunity history and attachments in this project."
 }
