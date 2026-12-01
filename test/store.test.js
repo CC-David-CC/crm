@@ -360,6 +360,30 @@ describe('stage history', () => {
       .toEqual(['new', 'qualified', 'proposal', 'negotiation']);
   });
 
+  it('preserves a captured proposal when a later decision returns to qualified', async () => {
+    const store = await freshStore();
+    const d = await store.addDeal({ name: 'Buyer order', stage: 'qualified' });
+    await store.moveDeal(d.id, 'proposal');
+    store.captureStageHistory();
+    await store.moveDeal(d.id, 'qualified');
+    expect(store.dealById(d.id).stageHistory.map(event => event.stage))
+      .toEqual(['qualified', 'proposal', 'qualified']);
+  });
+
+  it('keeps an imported future stage and preserves the next decision on reopen', async () => {
+    const soon = Date.now() + 3_600_000;
+    kvData.set('crm:deals:v1', JSON.stringify([{
+      id: 'buyer-order', name: 'Buyer order', stage: 'qualified', createdAt: soon-1,
+      stageHistory: [{ stage: 'proposal', at: soon-1 }, { stage: 'qualified', at: soon }],
+    }]));
+    const store = await freshStore();
+    await store.moveDeal('buyer-order', 'proposal');
+    const reopened = await freshStore();
+    expect(reopened.dealById('buyer-order').stageHistory).toEqual([
+      { stage: 'proposal', at: soon-1 }, { stage: 'qualified', at: soon }, { stage: 'proposal', at: soon },
+    ]);
+  });
+
   it('backfills history for deals that predate it', async () => {
     const store = await freshStore();
     const created = Date.UTC(2026, 0, 1);

@@ -337,8 +337,9 @@ function settleBilling(deal) {
    createdAt, so time-in-stage has something honest to read. */
 
 const MAX_STAGE_HISTORY = 50;
-/** A stage change reversed inside this window rewrites the last hop. */
+/** A recent unsaved stage change reversed in this editor can be undone. */
 const STAGE_UNDO_WINDOW = 30_000;
+const undoableStageEntries = new WeakSet();
 
 function normalizeStageHistory(raw, { stage, createdAt, updatedAt }) {
   const out = [];
@@ -369,11 +370,15 @@ function recordStageEntry(deal, stage, at, fromStage) {
   // *different* stage that quickly is a second real move (working a
   // backfilled deal up the board), and keeps its own entry.
   if (hist.length > 1 && hist[hist.length - 2].stage === stage
-      && at - last.at < STAGE_UNDO_WINDOW) {
+      && undoableStageEntries.has(last) && at >= last.at && at - last.at < STAGE_UNDO_WINDOW) {
     hist.pop();
     return;
   }
-  hist.push({ stage, at });
+  // A fixture or another device can have a clock ahead of this editor.
+  // Keep the decision order stable when history is normalized on reopen.
+  const entry = { stage, at: Math.max(at, last?.at ?? at) };
+  hist.push(entry);
+  undoableStageEntries.add(entry);
   if (hist.length > MAX_STAGE_HISTORY) hist.splice(0, hist.length - MAX_STAGE_HISTORY);
 }
 
@@ -468,6 +473,10 @@ class Store extends EventTarget {
   #records() { return this.#workspace?.records ?? recordStore(); }
   get files() { return this.#workspace?.files; }
   async settle() { await Promise.all(this.#writes.values()); }
+
+  captureStageHistory() {
+    for (const deal of this.deals) undoableStageEntries.delete(deal.stageHistory?.at(-1));
+  }
 
   /**
    * What the UI needs to be honest about where the data is:

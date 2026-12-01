@@ -33,6 +33,7 @@ async function preparePipeline(identity, codec, profile, document) {
 
 async function snapshotPipeline({ store, workspace }, codec) {
   await store.settle();
+  store.captureStageHistory();
   const backup = structuredClone(store.exportAll());
   const trash = structuredClone(store.trash);
   const restorePoint = structuredClone(store.backup);
