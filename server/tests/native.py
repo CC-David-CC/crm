@@ -11,10 +11,10 @@ from uuid import uuid4
 import psycopg
 
 
-def verify(database, start, reference, original):
+def verify(database, start, reference, original, *, catalog=False):
     checks = []
     timings = {}
-    if database != 'webos_qa_crm_native01':
+    if database != 'webos_qa_crm_native01' and not database.startswith('webos_qa_crm_catalog'):
         raise ValueError('Use the isolated CRM database')
     with psycopg.connect(dbname=database) as db:
         sql = db.execute
@@ -49,8 +49,16 @@ def verify(database, start, reference, original):
                 yield
                 sql('RESET ROLE')
 
+        projects = {}
+
         def save(name, project, prior=None):
             body = json.dumps(project,indent=2,ensure_ascii=False).encode()
+            if catalog:
+                item = projects.setdefault(name, uuid4())
+                saved, title, accepted, digest, size = sql('SELECT * FROM webos_crm.save_project(%s,%s,%s,%s)',
+                    (item,name,revision(prior) if prior else None,body)).fetchone()
+                assert saved == item and title == name
+                return saved, int(accepted.rsplit('.',1)[1]), digest, size, True
             row = sql('SELECT * FROM webos_files.accept_transfer(%s,%s,%s,%s,%s)',([name],prior[2] if prior else None,
                 body,sha256(body).hexdigest(),revision(prior) if prior else None)).fetchone()
             assert row[4] is True
@@ -60,7 +68,10 @@ def verify(database, start, reference, original):
             return f'{row[0]}.{row[1]}'
 
         def opened(name, row):
-            body, = sql('SELECT webos_files.open_generated(%s,%s,%s)',([name],*row[:2])).fetchone()
+            if catalog:
+                body, = sql('SELECT body FROM webos_crm.open_project(%s,%s)',(row[0],revision(row))).fetchone()
+            else:
+                body, = sql('SELECT webos_files.open_generated(%s,%s,%s)',([name],*row[:2])).fetchone()
             assert sha256(body).hexdigest()==row[2] and len(body)==row[3]
             return json.loads(body)
 
@@ -110,6 +121,11 @@ def verify(database, start, reference, original):
             changed['backup']['contacts'][0]['name']='Jules H.'
             fourth = save(filename,changed,rich)
             check('One edited field changes the accepted bytes',opened(filename,fourth)==changed and fourth[2]!=rich[2])
+            if catalog:
+                check('Catalog lists only the latest accepted receipt', sql(
+                    'SELECT id,title,revision,digest,size FROM webos_crm.list_projects(NULL)').fetchall() ==
+                    [(fourth[0],filename,revision(fourth),fourth[2],fourth[3])])
+                reject('A stale open cannot silently replace the expected revision','WF409',lambda:opened(filename,rich))
             reject('A stale revision cannot overwrite the change','WF409',lambda:save(filename,fixture,rich))
             for label, alter in [
                 ('Missing deal relationship',lambda d:d['backup']['deals'][0].update(companyId='unknown')),
@@ -141,11 +157,19 @@ def verify(database, start, reference, original):
             check('450 contacts and 450 opportunities round trip in their original order',opened('Scale CRM.crmpipeline',large)==scale)
             timings['scaleReopenSeconds']=round(time.monotonic()-t,3)
         with session(worker):
-            reject('Independent account cannot open the known revision of the manager project','WF409',lambda:opened(filename,fourth))
+            reject('Independent account cannot open the known revision of the manager project',
+                   'WF404' if catalog else 'WF409',lambda:opened(filename,fourth))
+            if catalog:
+                check('Worker catalog does not list the manager project',
+                      sql('SELECT id FROM webos_crm.list_projects(NULL)').fetchall()==[])
+                projects.clear()
             own=save(filename,start)
             check('The same path and project ID are independent in a different account',own[0]!=first[0])
         with session(outsider):
-            reject('An account without preview cannot upload a CRM project','42501',lambda:save(filename,start))
+            reject('An account without preview cannot save a CRM project','42501',lambda:save(filename,start))
+            if catalog:
+                reject('An account without preview cannot list CRM projects','42501',
+                       lambda:sql('SELECT * FROM webos_crm.list_projects(NULL)'))
 
         check('A one-field edit stores exactly one new fact and no position changes',sql("""
             SELECT (SELECT count(*) FROM webos_crm.field_fact WHERE subject=%s AND item=%s AND since=4),
