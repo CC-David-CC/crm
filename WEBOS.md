@@ -8,7 +8,7 @@ The native document loads the viewer’s project-frame-storage.js before its mod
 
 ## Physical phone replay
 
-1. Open Office → CRM, create a test lead and add a deal in Pipeline. Select the lead, enter a value and open the deal. Move it to the next open stage and attach a test document.
+1. Open Management → Client Services → CRM, create a test lead and add a deal in Pipeline. Select the lead, enter a value and open the deal. Move it to the next open stage and attach a test document.
 2. Save as CRM review, close and reopen with Open in a fresh sign-in. Check the holder, stage history and attachment. Move the deal forward again, save and reopen.
 3. Keep an unsaved edit open while another session saves a newer revision. Attempt to save the older edit and confirm that the newer revision and your pending change both survive. Download the accepted project and import it as a new draft.
 4. In Anon create a different lead, save and reopen the temporary pipeline, then confirm account files and the earlier guest file are absent in a fresh guest session.

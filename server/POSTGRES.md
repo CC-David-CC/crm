@@ -13,7 +13,7 @@ Positions, fields and attachment paths carry accepted revision intervals. A one-
 
 ## Product replay
 
-In Office → CRM, import the buyer-ticket story’s starter or reference pipeline and save it in CRM. Review the REPEAT-108 opportunity and the buyer it belongs to. Advance to Proposal, then move it back to Qualified when the buyer confirms the proposal was never sent. The history retains both actions. Save and reopen from a new session, and repeat after a service restart.
+In Management → Client Services → CRM, import the buyer-ticket story’s starter or reference pipeline and save it in CRM. Review the REPEAT-108 opportunity and the buyer it belongs to. Advance to Proposal, then move it back to Qualified when the buyer confirms the proposal was never sent. The history retains both actions. Save and reopen from a new session, and repeat after a service restart.
 
 **Team projects** uses the standard business membership and project grants. A manager shares the whole project with a named worker. A read grant permits taking a private copy. An edit grant also permits submitting a current saved edition. A stale submission keeps the manager's newer edition and the worker's private copy. A customer-facing acknowledgment is a separate handoff from this shared team project.
 
