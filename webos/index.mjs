@@ -1,4 +1,5 @@
 import {createAppProjectStore,mountBinaryStudio} from './binary-studio.mjs';
+import {installBusinessRegisters} from './business-books.mjs';
 import manifest from './app.json' with {type:'json'};
 
 const projectStore = createAppProjectStore({resource:manifest.id,name:manifest.name,maxBytes:128*1024*1024});
@@ -20,5 +21,5 @@ export function mount(host) {
   }).catch(error => {
     if (!controller.signal.aborted && ![403,404].includes(error.status)) console.warn('CRM team controls unavailable.', error.message);
   });
-  return view;
+  return installBusinessRegisters(view, host, 'crm');
 }
