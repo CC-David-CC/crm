@@ -199,6 +199,16 @@ describe('CRUD and lookups', () => {
 });
 
 describe('deal stage lifecycle', () => {
+  it('preserves the primary contact of a saved legacy deal when moving it to Won', async () => {
+    kvData.set('crm:deals:v1', [{ id: 'legacy-deal', name: 'Service', stage: 'negotiation', contactId: 'site-contact' }]);
+    const store = await freshStore();
+    await store.moveDeal('legacy-deal', 'won');
+    const reopened = await freshStore();
+    expect(reopened.dealById('legacy-deal')).toMatchObject({
+      stage: 'won', contactId: 'site-contact', contacts: [{ contactId: 'site-contact', role: '' }],
+    });
+  });
+
   it('stamps closedAt when a deal moves to won and clears it on reopen', async () => {
     const store = await freshStore();
     const d = await store.addDeal({ name: 'Deal', value: 100, stage: 'proposal' });

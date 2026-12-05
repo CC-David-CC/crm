@@ -1187,7 +1187,7 @@ class Store extends EventTarget {
     const deal = this.dealById(id);
     if (!deal) return null;
     const fromStage = deal.stage;
-    const beforeContacts = deal.contacts;
+    const beforeContacts = normalizeDealContacts(deal.contacts, deal.contactId);
     Object.assign(deal, patch, { updatedAt: Date.now() });
     deal.custom = normalizeCustomValues(deal.custom);
     settleDealContacts(deal, patch, beforeContacts);
