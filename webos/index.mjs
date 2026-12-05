@@ -16,6 +16,8 @@ export function mount(host) {
   view.ready.then(async () => {
     const context = await host.storage.workspaceFileContext();
     if (!context.valid() || controller.signal.aborted) return;
+    const {installCustomerDeliveries} = await import('./customer-deliveries.mjs');
+    if (context.valid() && !controller.signal.aborted) installCustomerDeliveries(view,context,controller.signal,manifest.id);
     const {installTeamProjects} = await import('./team-projects.mjs');
     await installTeamProjects(view, context, controller.signal, manifest);
   }).catch(error => {
